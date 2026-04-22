@@ -8,6 +8,11 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#673ab7">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/188/188333.png">
     <style>
         body {
             font-family: 'Cairo', sans-serif;
@@ -87,6 +92,27 @@
 
         <!-- ================= صفحة المتجر ================= -->
         <div id="user-view">
+
+            <!-- قسم العروض المميزة / أعمالنا -->
+            <div class="form-card !border-t-orange-400">
+                <h2 class="text-xl font-bold mb-4 text-orange-700">✨ عروض مميزة وأعمالنا</h2>
+                <div id="offers-slider" class="flex gap-4 overflow-x-auto pb-4 scrollbar-hide">
+                    <!-- سيتم ملؤه برمجياً -->
+                </div>
+            </div>
+
+            <!-- قسم تتبع الطلب -->
+            <div class="form-card !border-t-blue-500">
+                <h2 class="text-xl font-bold mb-4 text-blue-700 font-bold">🔍 تتبع حالة طلبك</h2>
+                <div class="flex gap-2">
+                    <input type="tel" id="track-phone" placeholder="أدخل رقم الموبايل"
+                        class="flex-1 p-3 border rounded-xl outline-none focus:border-blue-500">
+                    <button onclick="trackOrder()"
+                        class="bg-blue-600 text-white px-6 py-2 rounded-xl font-bold">تتبع</button>
+                </div>
+                <div id="track-result" class="mt-4 hidden p-4 bg-blue-50 rounded-xl border border-blue-100"></div>
+            </div>
+
             <div id="categories-container" class="space-y-8"></div>
 
             <!-- سلة المشتريات -->
@@ -149,6 +175,46 @@
                         المنتج للقائمة ✨</button>
                 </div>
 
+                <!-- إدارة الفئات والعروض -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                    <!-- إدارة الفئات -->
+                    <div class="bg-white p-6 rounded-2xl border shadow-sm">
+                        <h3 class="font-bold mb-4 text-purple-700">📂 إضافة فئة جديدة</h3>
+                        <div class="flex gap-2">
+                            <input type="text" id="new-cat-name" placeholder="اسم الفئة"
+                                class="flex-1 p-2 border rounded-lg">
+                            <button onclick="addCategory()"
+                                class="bg-purple-600 text-white px-4 py-2 rounded-lg text-sm">إضافة</button>
+                        </div>
+                    </div>
+                    <!-- إضافة عرض/عمل جديد -->
+                    <div class="bg-white p-6 rounded-2xl border shadow-sm">
+                        <h3 class="font-bold mb-4 text-orange-700">🖼️ إضافة عمل/عرض جديد</h3>
+                        <input type="text" id="offer-img" placeholder="رابط الصورة"
+                            class="w-full p-2 border rounded-lg mb-2">
+                        <button onclick="saveOffer()"
+                            class="w-full bg-orange-500 text-white py-2 rounded-lg text-sm">حفظ في العروض</button>
+                    </div>
+                </div>
+
+                <!-- جدول إدارة الطلبات (حالة الأوردر) -->
+                <div class="form-card admin-card !border-t-green-600">
+                    <h2 class="text-2xl font-bold text-green-600 mb-6">📦 إدارة الطلبات والحالات</h2>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-right bg-white">
+                            <thead class="bg-gray-100">
+                                <tr>
+                                    <th class="p-3 border">العميل</th>
+                                    <th class="p-3 border">الهاتف</th>
+                                    <th class="p-3 border">الحالة</th>
+                                    <th class="p-3 border">إجراء</th>
+                                </tr>
+                            </thead>
+                            <tbody id="orders-table-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+
                 <div class="flex gap-4 mb-4">
                     <button onclick="exportToExcel()" class="bg-gray-700 text-white px-6 py-2 rounded-xl text-sm">تصدير
                         إكسل 📥</button>
@@ -200,7 +266,7 @@
     <!-- ================= الـ JavaScript ================= -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
-        import { getFirestore, collection, addDoc, onSnapshot, deleteDoc, doc, setDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+        import { getFirestore, collection, addDoc, onSnapshot, deleteDoc, doc, setDoc, query, where, getDocs } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 
         const firebaseConfig = {
             apiKey: "AIzaSyDjpH4y2NTQkEP3tL2osucDILcmIYQKg2o",
@@ -217,6 +283,9 @@
 
         // متغيرات عالمية
         window.db = db;
+        window.query = query;
+        window.where = where;
+        window.getDocs = getDocs;
         window.doc = doc;
         window.deleteDoc = deleteDoc;
         window.collection = collection;
@@ -240,6 +309,106 @@
                 if (document.getElementById('admin-whatsapp')) document.getElementById('admin-whatsapp').value = window.waNumber;
             }
         });
+
+        // جلب الفئات والعروض والطلبات
+        onSnapshot(collection(db, "categories"), (snap) => {
+            const cats = snap.docs.map(d => d.data().name);
+            if (cats.length > 0) window.catsOrder = cats;
+            renderCategoriesSelect(); // تحديث القائمة المنسدلة عند المدير
+            renderProducts();
+        });
+
+        onSnapshot(collection(db, "offers"), (snap) => {
+            const container = document.getElementById('offers-slider');
+            if (!container) return;
+            container.innerHTML = snap.docs.map(d => `
+        <div class="min-w-[250px] h-40 rounded-2xl overflow-hidden border shadow-sm bg-white">
+            <img src="${d.data().img}" class="w-full h-full object-cover">
+        </div>
+    `).join('');
+        });
+
+        onSnapshot(collection(db, "orders"), (snap) => {
+            const body = document.getElementById('orders-table-body');
+            if (!body) return;
+            body.innerHTML = snap.docs.map(d => {
+                const o = d.data();
+                return `
+        <tr class="border-b text-sm">
+            <td class="p-3">${o.name}</td>
+            <td class="p-3">${o.phone}</td>
+            <td class="p-3"><span class="px-2 py-1 rounded bg-purple-100 text-purple-700">${o.status || 'قيد الانتظار'}</span></td>
+            <td class="p-3">
+                <select onchange="updateStatus('${d.id}', this.value)" class="p-1 border rounded">
+                    <option value="قيد الانتظار">انتظار</option>
+                    <option value="تم التجهيز">تجهيز</option>
+                    <option value="جاري الشحن">شحن</option>
+                    <option value="تم التسليم">تم</option>
+                </select>
+            </td>
+        </tr>`;
+            }).join('');
+        });
+
+        window.trackOrder = async () => {
+            const phone = document.getElementById('track-phone').value;
+            const resDiv = document.getElementById('track-result');
+
+            if (!phone) {
+                alert("يرجى إدخال رقم الهاتف أولاً");
+                return;
+            }
+
+            resDiv.innerHTML = "🔍 جاري البحث...";
+            resDiv.classList.remove('hidden');
+
+            try {
+                // إنشاء الاستعلام
+                const q = window.query(window.collection(window.db, "orders"), window.where("phone", "==", phone));
+                const querySnapshot = await window.getDocs(q);
+
+                if (querySnapshot.empty) {
+                    resDiv.innerHTML = "❌ عذراً، لا يوجد طلب مسجل بهذا الرقم.";
+                } else {
+                    // جلب آخر طلب (الأحدث)
+                    const docs = querySnapshot.docs;
+                    const lastOrder = docs[docs.length - 1].data();
+
+                    resDiv.innerHTML = `
+                <div class="text-sm">
+                    <p class="mb-1 text-gray-600">أهلاً بك <b>${lastOrder.name}</b></p>
+                    <p class="text-lg">حالة طلبك الأخير هي: <span class="font-bold text-purple-700">${lastOrder.status || 'قيد الانتظار'}</span></p>
+                </div>
+            `;
+                }
+            } catch (error) {
+                console.error("Error tracking order:", error);
+                resDiv.innerHTML = "⚠️ حدث خطأ أثناء التتبع، حاول مرة أخرى.";
+            }
+        }
+
+        // دوال الحفظ
+        window.addCategory = async () => {
+            const name = document.getElementById('new-cat-name').value;
+            if (name) await addDoc(collection(db, "categories"), { name });
+            document.getElementById('new-cat-name').value = "";
+        };
+
+        window.saveOffer = async () => {
+            const img = document.getElementById('offer-img').value;
+            if (img) await addDoc(collection(db, "offers"), { img });
+            document.getElementById('offer-img').value = "";
+        };
+
+        window.updateStatus = async (id, status) => {
+            await setDoc(doc(db, "orders", id), { status }, { merge: true });
+            alert("تم تحديث الحالة");
+        };
+
+        function renderCategoriesSelect() {
+            const sel = document.getElementById('p-cat');
+            if (sel) sel.innerHTML = window.catsOrder.map(c => `<option value="${c}">${c}</option>`).join('');
+        }
 
         // إضافة منتج
         window.addNewProduct = async () => {
@@ -385,14 +554,37 @@
             const addr = document.getElementById('c-address').value;
             const ship = parseFloat(document.getElementById('c-ship').value);
 
-            if (!name || !phone || window.cart.length === 0) return alert("أكمل البيانات واختر منتجات أولاً");
+            if (!name || !phone || window.cart.length === 0) return alert("أكمل البيانات");
 
             let itemsMsg = ""; let total = 0;
-            window.cart.forEach(item => { itemsMsg += `▫️ ${item.name} | ${item.qty} × ${item.price} = ${item.qty * item.price} ج.م\n`; total += (item.qty * item.price); });
+            window.cart.forEach(item => { itemsMsg += `▫️ ${item.name} | ${item.qty} × ${item.price}\n`; total += (item.qty * item.price); });
 
-            const text = `*طلب شراء جديد*\nالعميل: ${name}\nالهاتف: ${phone}\nالعنوان: ${addr}\n---\n${itemsMsg}---\nالمجموع: ${total} ج.م\nالشحن: ${ship} ج.م\n*الإجمالي: ${total + ship} ج.م*`;
+            // حفظ الطلب في Firebase قبل الإرسال لواتساب لكي يعمل التتبع
+            window.addDoc(window.collection(window.db, "orders"), {
+                name, phone, addr, items: window.cart, total: (total + ship), status: "قيد الانتظار", createdAt: Date.now()
+            });
+
+            const text = `*طلب شراء جديد*\nالعميل: ${name}\nالهاتف: ${phone}\nالعنوان: ${addr}\n---\n${itemsMsg}---\nالشحن: ${ship} ج.م\n*الإجمالي: ${total + ship} ج.م*`;
             window.open(`https://wa.me/${window.waNumber}?text=${encodeURIComponent(text)}`);
             window.cart = []; localStorage.removeItem('agri_cart'); renderCartUI();
+        }
+
+        async function trackOrder() {
+            const phone = document.getElementById('track-phone').value;
+            const resDiv = document.getElementById('track-result');
+            if (!phone) return;
+
+            // سنستخدم جلب مباشر للبيانات هنا
+            const q = window.query(window.collection(window.db, "orders"), window.where("phone", "==", phone));
+            const querySnapshot = await window.getDocs(q);
+
+            if (querySnapshot.empty) {
+                resDiv.innerHTML = "❌ لا يوجد طلب بهذا الرقم";
+            } else {
+                const order = querySnapshot.docs[querySnapshot.docs.length - 1].data();
+                resDiv.innerHTML = `✅ حالة طلبك الأخير: <b>${order.status}</b>`;
+            }
+            resDiv.classList.remove('hidden');
         }
 
         function renderAdminTable() {
@@ -406,6 +598,15 @@
         function closeLogin() { document.getElementById('login-screen').classList.add('hidden'); }
         function checkLogin() { if (document.getElementById('admin-user').value === 'admin' && document.getElementById('admin-pass').value === '123') { showPage('admin'); closeLogin(); } else alert("خطأ"); }
         function exportToExcel() { const ws = XLSX.utils.json_to_sheet(window.products); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Products"); XLSX.writeFile(wb, "Backup.xlsx"); }
+
+        // كود تسجيل الـ Service Worker لجعله تطبيقاً
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('sw.js')
+                    .then(reg => console.log('التطبيق جاهز للتثبيت!'))
+                    .catch(err => console.log('خطأ في التسجيل', err));
+            });
+        }
 
         window.onload = () => { renderCartUI(); };
     </script>

@@ -1,13 +1,13 @@
 {
-  "name": "متجرنا الزراعي",
-  "short_name": "AgriStore",
+  "name": "متجر النباتات الاحترافي",
+  "short_name": "متجري",
   "start_url": "index.html",
   "display": "standalone",
   "background_color": "#ffffff",
   "theme_color": "#673ab7",
   "icons": [
     {
-      "src": "https://cdn-icons-png.flaticon.com/512/1865/1865273.png",
+      "src": "https://cdn-icons-png.flaticon.com/512/188/188333.png",
       "sizes": "512x512",
       "type": "image/png"
     }
